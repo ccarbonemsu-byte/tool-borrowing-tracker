@@ -4,7 +4,25 @@ import pandas as pd
 
 # ---------- CONFIG ----------
 st.set_page_config(page_title="Tool Borrowing Tracker", layout="wide")
-
+# ---------- CUSTOM STYLE (blue and red) ----------
+st.markdown("""
+<style>
+h1 {
+    color: #FFFFFF;
+    border-bottom: 4px solid #E63946;
+    padding-bottom: 8px;
+}
+[data-testid="stMetric"] {
+    background-color: #12305C;
+    border-left: 6px solid #E63946;
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+[data-testid="stSidebar"] {
+    border-right: 3px solid #E63946;
+}
+</style>
+""", unsafe_allow_html=True)
 COLUMNS = ["Tool ID", "Tool Name", "Status", "Borrower", "Quantity", "Date"]
 STATUS_OPTIONS = ["Available", "Borrowed", "Damaged"]
 
@@ -85,7 +103,7 @@ with tab_dash:
             "Status": list(counts.keys()),
             "Quantity": list(counts.values()),
         }).set_index("Status")
-        st.bar_chart(chart_df)
+        st.bar_chart(chart_df, color="#E63946")
 
 # ---------- DATA ENTRY ----------
 with tab_entry:
