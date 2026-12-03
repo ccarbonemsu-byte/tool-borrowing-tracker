@@ -174,5 +174,5 @@ with tab_records:
 with tab_about:
     st.subheader("About This System")
     st.write("Tracks workshop tools, who borrowed them, and their condition.")
-    st.markdown("**Developer:** Your Name")
+    st.markdown("**Developer:** Christian Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal")
     st.caption("BES 212 – Computer Fundamentals and Programming")
