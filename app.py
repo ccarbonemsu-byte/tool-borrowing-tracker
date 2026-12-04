@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 
 # ---------- CONFIG ----------
-st.set_page_config(page_title="Tool Borrowing Tracker", page_icon="🔧", layout="wide")
+st.set_page_config(page_title="Tool Borrowing Tracker", page_icon="logo.jpg", layout="wide")
 
 COLUMNS = ["Tool ID", "Tool Name", "Status", "Borrower", "Quantity", "Date"]
 STATUS_OPTIONS = ["Available", "Borrowed", "Damaged"]
