@@ -234,6 +234,7 @@ def show_login_page():
     </div>
     """, unsafe_allow_html=True)
 
+    st.image("logo.jpg", width=90)
     left, right = st.columns([1.1, 1])
     with left:
         with st.form("login_form"):
@@ -264,6 +265,7 @@ if not st.session_state.logged_in:
 
 # ---------- SIDEBAR ----------
 st.sidebar.markdown("## 🔧 Tool Tracker")
+st.sidebar.image("logo.jpg", width=80)
 st.sidebar.caption("BES 212 Final Project")
 st.sidebar.write(f"👤 Logged in as **{st.session_state.user}**")
 if st.sidebar.button("Logout"):
