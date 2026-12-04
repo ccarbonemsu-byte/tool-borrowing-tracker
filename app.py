@@ -234,7 +234,7 @@ def show_login_page():
     </div>
     """, unsafe_allow_html=True)
 
-        try:
+    try:        
         st.image("logo.jpg", width=90)
     except Exception:
         st.caption("🔧")
