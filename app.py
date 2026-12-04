@@ -1,30 +1,100 @@
-
 import streamlit as st
 import pandas as pd
 
 # ---------- CONFIG ----------
-st.set_page_config(page_title="Tool Borrowing Tracker", layout="wide")
-# ---------- CUSTOM STYLE (blue and red) ----------
-st.markdown("""
-<style>
-h1 {
-    color: #FFFFFF;
-    border-bottom: 4px solid #E63946;
-    padding-bottom: 8px;
-}
-[data-testid="stMetric"] {
-    background-color: #12305C;
-    border-left: 6px solid #E63946;
-    padding: 12px 16px;
-    border-radius: 8px;
-}
-[data-testid="stSidebar"] {
-    border-right: 3px solid #E63946;
-}
-</style>
-""", unsafe_allow_html=True)
+st.set_page_config(page_title="Tool Borrowing Tracker", page_icon="🔧", layout="wide")
+
 COLUMNS = ["Tool ID", "Tool Name", "Status", "Borrower", "Quantity", "Date"]
 STATUS_OPTIONS = ["Available", "Borrowed", "Damaged"]
+
+# ---------- CUSTOM STYLE ----------
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+html, body, [class*="css"], .stMarkdown, button, input, label {
+    font-family: 'Poppins', sans-serif;
+}
+.stApp {
+    background: radial-gradient(circle at 15% 0%, #12306b 0%, #070F22 45%),
+                linear-gradient(180deg, #070F22, #050a18);
+}
+[data-testid="stHeader"] { background: transparent; }
+
+/* Hero banner */
+.hero {
+    background: linear-gradient(120deg, #1d4ed8 0%, #0F2347 55%, #FF4D5E 140%);
+    border-radius: 20px;
+    padding: 28px 34px;
+    margin-bottom: 18px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+}
+.hero h1 { margin: 0; font-size: 2.1rem; font-weight: 700; color: #fff; }
+.hero p  { margin: 6px 0 0 0; color: #cfdcff; font-size: 0.98rem; }
+.hero .chip {
+    display: inline-block; margin-top: 14px; margin-right: 8px;
+    padding: 5px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
+}
+.hero .chip.red { background: #FF4D5E; border-color: #FF4D5E; }
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, rgba(29,78,216,0.35), rgba(15,35,71,0.85));
+    border: 1px solid rgba(255,255,255,0.10);
+    border-top: 4px solid #FF4D5E;
+    border-radius: 16px;
+    padding: 16px 20px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+}
+[data-testid="stMetricValue"] { font-weight: 700; }
+
+/* Tabs as pills */
+button[data-baseweb="tab"] {
+    background: rgba(255,255,255,0.06);
+    border-radius: 999px;
+    padding: 8px 22px;
+    margin-right: 8px;
+    font-weight: 600;
+}
+button[data-baseweb="tab"][aria-selected="true"] {
+    background: #FF4D5E;
+    color: #fff;
+}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none; }
+
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #0F2347, #070F22);
+    border-right: 2px solid #FF4D5E;
+}
+
+/* Buttons */
+.stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
+    background: linear-gradient(90deg, #FF4D5E, #d62839);
+    color: #fff; border: none; border-radius: 12px;
+    padding: 8px 22px; font-weight: 600;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover,
+[data-testid="stFormSubmitButton"] > button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(255,77,94,0.45);
+    color: #fff;
+}
+
+/* Form box */
+[data-testid="stForm"] {
+    background: rgba(15,35,71,0.6);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 16px;
+    padding: 20px;
+}
+h2, h3 { font-weight: 600; }
+.footer { text-align: center; color: #8ea4d8; font-size: 0.8rem; margin-top: 30px; }
+</style>
+""", unsafe_allow_html=True)
 
 # ---------- SESSION STATE ----------
 if "records" not in st.session_state:
@@ -71,48 +141,105 @@ def filter_records(df, search_text, statuses):
     return df
 
 
+def color_status(value):
+    """Return a CSS color style for a status cell."""
+    if value == "Available":
+        return "background-color: #12804a; color: white; font-weight: 600"
+    elif value == "Borrowed":
+        return "background-color: #1d4ed8; color: white; font-weight: 600"
+    elif value == "Damaged":
+        return "background-color: #d62839; color: white; font-weight: 600"
+    return ""
+
+
+def load_sample_data():
+    """Fill the records list with demo data."""
+    today = pd.Timestamp.now().strftime("%Y-%m-%d")
+    samples = [
+        ("Digital Multimeter", "Available", "-", 5),
+        ("Vernier Caliper", "Borrowed", "Juan Dela Cruz", 2),
+        ("Soldering Iron", "Damaged", "-", 1),
+        ("Torque Wrench", "Borrowed", "Maria Santos", 1),
+        ("Oscilloscope", "Available", "-", 3),
+    ]
+    records = []
+    for name, status, borrower, qty in samples:
+        records.append({
+            "Tool ID": generate_tool_id(records),
+            "Tool Name": name,
+            "Status": status,
+            "Borrower": borrower,
+            "Quantity": qty,
+            "Date": today,
+        })
+    st.session_state.records = records
+
+
 # ---------- SIDEBAR ----------
-st.sidebar.header("How to use")
+st.sidebar.markdown("## 🔧 Tool Tracker")
+st.sidebar.caption("BES 212 Final Project")
+st.sidebar.markdown("**How to use**")
 st.sidebar.write("1. Add tools in **Data Entry**.")
-st.sidebar.write("2. View, search, and export in **Records**.")
-st.sidebar.write("3. See totals and charts in **Dashboard**.")
+st.sidebar.write("2. Search and export in **Records**.")
+st.sidebar.write("3. See totals in **Dashboard**.")
+st.sidebar.divider()
+if st.sidebar.button("Load sample data"):
+    load_sample_data()
+    st.rerun()
+if st.sidebar.button("Clear all records"):
+    st.session_state.records = []
+    st.rerun()
+
+# ---------- HERO ----------
+counts = count_by_status(st.session_state.records)
+total_records = len(st.session_state.records)
+
+st.markdown(f"""
+<div class="hero">
+    <h1>🔧 Workshop Tool Borrowing Tracker</h1>
+    <p>Know who has which tool, what is available, and what needs repair.</p>
+    <span class="chip">{total_records} records</span>
+    <span class="chip">{counts["Available"]} available</span>
+    <span class="chip red">{counts["Damaged"]} damaged</span>
+</div>
+""", unsafe_allow_html=True)
 
 # ---------- LAYOUT ----------
-st.title("🔧 Workshop Tool Borrowing Tracker")
 tab_dash, tab_entry, tab_records, tab_about = st.tabs(
-    ["Dashboard", "Data Entry", "Records", "About"]
+    ["📊 Dashboard", "➕ Data Entry", "📋 Records", "ℹ️ About"]
 )
 
 # ---------- DASHBOARD ----------
 with tab_dash:
     st.subheader("System Overview")
-    counts = count_by_status(st.session_state.records)
-    total_records = len(st.session_state.records)
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Total Records", total_records)
-    m2.metric("Available", counts["Available"])
-    m3.metric("Borrowed", counts["Borrowed"])
-    m4.metric("Damaged", counts["Damaged"])
+    m1.metric("📦 Total Records", total_records)
+    m2.metric("✅ Available", counts["Available"])
+    m3.metric("🤝 Borrowed", counts["Borrowed"])
+    m4.metric("⚠️ Damaged", counts["Damaged"])
 
+    st.write("")
     if total_records == 0:
-        st.info("Add records to see the chart.")
+        st.info("Add records (or click **Load sample data** in the sidebar) to see the chart.")
     else:
         st.write("**Tools by Status**")
         chart_df = pd.DataFrame({
             "Status": list(counts.keys()),
             "Quantity": list(counts.values()),
         }).set_index("Status")
-        st.bar_chart(chart_df, color="#E63946")
+        st.bar_chart(chart_df, color="#FF4D5E")
 
 # ---------- DATA ENTRY ----------
 with tab_entry:
     st.subheader("Add a Tool Record")
     with st.form("entry_form", clear_on_submit=True):
-        tool_name = st.text_input("Tool / Instrument Name")
-        status = st.selectbox("Status", STATUS_OPTIONS)
-        borrower = st.text_input("Borrower Name (required if Borrowed)")
-        quantity = st.number_input("Quantity (pcs)", min_value=0, value=1, step=1)
+        c1, c2 = st.columns(2)
+        tool_name = c1.text_input("Tool / Instrument Name")
+        status = c2.selectbox("Status", STATUS_OPTIONS)
+        c3, c4 = st.columns(2)
+        borrower = c3.text_input("Borrower Name (required if Borrowed)")
+        quantity = c4.number_input("Quantity (pcs)", min_value=0, value=1, step=1)
         submitted = st.form_submit_button("Add Record")
 
     if submitted:
@@ -144,7 +271,6 @@ with tab_entry:
                 if rec["Tool ID"] == chosen:
                     rec["Status"] = "Available"
                     rec["Borrower"] = "-"
-            st.success(f"{chosen} marked as Available.")
             st.rerun()
 
 # ---------- RECORDS ----------
@@ -157,14 +283,17 @@ with tab_records:
         df = pd.DataFrame(st.session_state.records, columns=COLUMNS)
 
         col1, col2 = st.columns(2)
-        search_text = col1.text_input("Search by tool or borrower")
+        search_text = col1.text_input("🔍 Search by tool or borrower")
         statuses = col2.multiselect("Filter by status", STATUS_OPTIONS)
 
         filtered = filter_records(df, search_text, statuses)
         if filtered.empty:
             st.warning("No records match your search.")
         else:
-            st.dataframe(filtered)
+            styler = filtered.style
+            apply_fn = getattr(styler, "map", None) or styler.applymap
+            st.dataframe(apply_fn(color_status, subset=["Status"]),
+                         use_container_width=True, hide_index=True)
 
         st.download_button(
             "⬇️ Download CSV",
@@ -183,7 +312,6 @@ with tab_records:
                 st.error("CSV columns do not match the expected format.")
             elif st.button("Load these records"):
                 st.session_state.records = new_df.to_dict("records")
-                st.success("Records loaded!")
                 st.rerun()
         except Exception:
             st.error("Could not read that file. Make sure it is a valid CSV.")
@@ -192,5 +320,9 @@ with tab_records:
 with tab_about:
     st.subheader("About This System")
     st.write("Tracks workshop tools, who borrowed them, and their condition.")
-    st.markdown("**Developer:** Christian Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal")
-    st.caption("BES 212 – Computer Fundamentals and Programming")
+    st.markdown("**Developer:** Christian P. Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal
+")
+    st.caption("BES 212 - Computer Fundamentals and Programming")
+
+st.markdown('<div class="footer">Built with Python and Streamlit</div>',
+            unsafe_allow_html=True)
