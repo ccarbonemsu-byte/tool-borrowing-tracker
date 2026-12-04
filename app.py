@@ -173,11 +173,103 @@ def load_sample_data():
             "Date": today,
         })
     st.session_state.records = records
+# ---------- LOGIN ----------
+USERS = {"admin": "admin123", "staff": "staff123"}
 
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+    st.session_state.user = ""
+
+
+def check_login(username, password):
+    """Return True if the username and password match a stored user."""
+    return USERS.get(username.strip()) == password
+
+
+def show_login_page():
+    """Draw the login screen and handle the Login button."""
+    st.markdown("""
+    <style>
+    [data-testid="stSidebar"], [data-testid="collapsedControl"] { display: none; }
+    .block-container { padding-top: 1.5rem; max-width: 1200px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center;
+              margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo { width: 56px; height: 56px; border-radius: 50%; background: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.7rem; border: 3px solid #FF4D5E; }
+    .brand-name { font-size: 1.5rem; font-weight: 700; color: #fff; }
+    .portal-pill { padding: 8px 20px; border-radius: 999px; font-size: 0.8rem;
+                   font-weight: 700; letter-spacing: 1px; color: #ffd9dd;
+                   background: rgba(255,255,255,0.08);
+                   border: 1px solid rgba(255,255,255,0.2); }
+    .login-title { font-size: 2rem; font-weight: 700; line-height: 1.15;
+                   color: #0A1A33; margin: 0 0 8px 0; }
+    .login-sub { color: #4a5a7a; font-size: 0.95rem; margin-bottom: 14px; }
+    [data-testid="stForm"] {
+        background: #EEF3FF; border-radius: 28px; padding: 34px 34px 26px 34px;
+        border: none; border-top: 6px solid #FF4D5E;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    [data-testid="stForm"] label p { color: #0A1A33; font-weight: 600; }
+    [data-testid="stForm"] div[data-baseweb="input"] {
+        background: #ffffff; border-radius: 14px; border: 1px solid #d3dcf2;
+    }
+    [data-testid="stForm"] input { color: #0A1A33; background: #ffffff; }
+    [data-testid="stForm"] button { color: #4a5a7a; }
+    [data-testid="stFormSubmitButton"] > button {
+        width: 100%; padding: 12px 0; font-size: 1rem; color: #fff;
+        background: linear-gradient(90deg, #1d4ed8, #0F2347);
+    }
+    [data-testid="stFormSubmitButton"] > button:hover {
+        background: linear-gradient(90deg, #FF4D5E, #d62839); color: #fff;
+    }
+    </style>
+    <div class="topbar">
+        <div class="brand">
+            <div class="logo">🔧</div>
+            <div class="brand-name">Workshop Tool Borrowing Tracker</div>
+        </div>
+        <div class="portal-pill">🛡️ SECURE PORTAL</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    left, right = st.columns([1.1, 1])
+    with left:
+        with st.form("login_form"):
+            st.markdown('<p class="login-title">Tool Borrowing<br>Tracking System</p>'
+                        '<p class="login-sub">Sign in to manage workshop tools, '
+                        'borrowers, and equipment status.</p>',
+                        unsafe_allow_html=True)
+            username = st.text_input("Username", placeholder="Enter your username")
+            password = st.text_input("Password", type="password",
+                                     placeholder="Enter your password")
+            login_clicked = st.form_submit_button("Login  →")
+
+        if login_clicked:
+            if not username.strip() or not password:
+                st.warning("Please enter both username and password.")
+            elif check_login(username, password):
+                st.session_state.logged_in = True
+                st.session_state.user = username.strip()
+                st.rerun()
+            else:
+                st.error("Incorrect username or password.")
+        st.caption("Demo accounts: admin / admin123  or  staff / staff123")
+
+
+if not st.session_state.logged_in:
+    show_login_page()
+    st.stop()
 
 # ---------- SIDEBAR ----------
 st.sidebar.markdown("## 🔧 Tool Tracker")
 st.sidebar.caption("BES 212 Final Project")
+st.sidebar.write(f"👤 Logged in as **{st.session_state.user}**")
+if st.sidebar.button("Logout"):
+    st.session_state.logged_in = False
+    st.session_state.user = ""
+    st.rerun()
 st.sidebar.markdown("**How to use**")
 st.sidebar.write("1. Add tools in **Data Entry**.")
 st.sidebar.write("2. Search and export in **Records**.")
