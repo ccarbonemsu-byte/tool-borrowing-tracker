@@ -320,8 +320,7 @@ with tab_records:
 with tab_about:
     st.subheader("About This System")
     st.write("Tracks workshop tools, who borrowed them, and their condition.")
-    st.markdown("**Developer:** Christian P. Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal
-")
+    st.markdown("**Developer:** Christian P. Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal")
     st.caption("BES 212 - Computer Fundamentals and Programming")
 
 st.markdown('<div class="footer">Built with Python and Streamlit</div>',
