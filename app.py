@@ -1,107 +1,133 @@
-import streamlit as st
+import base64
+from pathlib import Path
+
 import pandas as pd
+import streamlit as st
 
 # ---------- CONFIG ----------
-st.set_page_config(page_title="Tool Borrowing Tracker", page_icon="logo.jpg", layout="wide")
+st.set_page_config(page_title="Tool Borrowing Tracker", page_icon="🔧", layout="wide")
 
+LOGO_PATH = Path(__file__).parent / "logo.jpg"
 COLUMNS = ["Tool ID", "Tool Name", "Status", "Borrower", "Quantity", "Date"]
 STATUS_OPTIONS = ["Available", "Borrowed", "Damaged"]
+MENU = ["Dashboard", "Data Entry", "Records", "About"]
+USERS = {"admin": "admin123", "staff": "staff123"}
 
-# ---------- CUSTOM STYLE ----------
-st.markdown("""
+# ---------- STYLE (Forest and Cream) ----------
+MAIN_STYLE = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:wght@600&display=swap');
 
-html, body, [class*="css"], .stMarkdown, button, input, label {
-    font-family: 'Poppins', sans-serif;
+html, body, .stMarkdown, button, input, label, p, span, div {
+    font-family: 'DM Sans', sans-serif;
 }
-.stApp {
-    background: radial-gradient(circle at 15% 0%, #12306b 0%, #070F22 45%),
-                linear-gradient(180deg, #070F22, #050a18);
-}
+h1, h2, h3 { font-family: 'Fraunces', serif !important; font-weight: 600; color: #1F3D36; }
+.stApp { background: #F4EFE6; color: #1F3D36; }
 [data-testid="stHeader"] { background: transparent; }
 
-/* Hero banner */
-.hero {
-    background: linear-gradient(120deg, #1d4ed8 0%, #0F2347 55%, #FF4D5E 140%);
-    border-radius: 20px;
-    padding: 28px 34px;
-    margin-bottom: 18px;
-    border: 1px solid rgba(255,255,255,0.12);
-    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+[data-testid="stSidebar"] { background: #1F3D36; }
+[data-testid="stSidebar"] * { color: #F4EFE6; }
+[data-testid="stSidebar"] h2 { color: #F4EFE6; }
+[data-testid="stSidebar"] hr { border-color: rgba(244,239,230,0.25); }
+[data-testid="stSidebar"] .stButton > button {
+    background: #E08A3C; color: #1F3D36; border: none; border-radius: 12px;
+    font-weight: 600; width: 100%;
 }
-.hero h1 { margin: 0; font-size: 2.1rem; font-weight: 700; color: #fff; }
-.hero p  { margin: 6px 0 0 0; color: #cfdcff; font-size: 0.98rem; }
-.hero .chip {
-    display: inline-block; margin-top: 14px; margin-right: 8px;
-    padding: 5px 14px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
-    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
-}
-.hero .chip.red { background: #FF4D5E; border-color: #FF4D5E; }
+[data-testid="stSidebar"] .stButton > button p { color: #1F3D36; }
 
-/* Metric cards */
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg, rgba(29,78,216,0.35), rgba(15,35,71,0.85));
-    border: 1px solid rgba(255,255,255,0.10);
-    border-top: 4px solid #FF4D5E;
-    border-radius: 16px;
-    padding: 16px 20px;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    background: #FFFFFF; border-radius: 18px; padding: 16px 20px;
+    box-shadow: 0 4px 14px rgba(31,61,54,0.10);
+    border-bottom: 4px solid #E08A3C;
 }
-[data-testid="stMetricValue"] { font-weight: 700; }
+[data-testid="stMetricLabel"] p { color: #5b6b64; }
+[data-testid="stMetricValue"] { font-family: 'Fraunces', serif; color: #1F3D36; }
 
-/* Tabs as pills */
-button[data-baseweb="tab"] {
-    background: rgba(255,255,255,0.06);
-    border-radius: 999px;
-    padding: 8px 22px;
-    margin-right: 8px;
-    font-weight: 600;
+[data-testid="stForm"] {
+    background: #FFFFFF; border: none; border-radius: 18px; padding: 22px;
+    box-shadow: 0 4px 14px rgba(31,61,54,0.10);
 }
-button[data-baseweb="tab"][aria-selected="true"] {
-    background: #FF4D5E;
-    color: #fff;
-}
-[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none; }
-
-/* Sidebar */
-[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #0F2347, #070F22);
-    border-right: 2px solid #FF4D5E;
-}
-
-/* Buttons */
-.stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
-    background: linear-gradient(90deg, #FF4D5E, #d62839);
-    color: #fff; border: none; border-radius: 12px;
-    padding: 8px 22px; font-weight: 600;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+.stButton > button, .stDownloadButton > button,
+[data-testid="stFormSubmitButton"] > button {
+    background: #1F3D36; color: #F4EFE6; border: none; border-radius: 999px;
+    padding: 8px 26px; font-weight: 600;
 }
 .stButton > button:hover, .stDownloadButton > button:hover,
 [data-testid="stFormSubmitButton"] > button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(255,77,94,0.45);
-    color: #fff;
+    background: #E08A3C; color: #1F3D36;
 }
+.hero-sub { color: #5b6b64; margin-top: -10px; margin-bottom: 18px; }
+.footer { text-align: center; color: #5b6b64; font-size: 0.8rem; margin-top: 30px; } 
+[data-testid="stSidebar"] [role="radiogroup"] { gap: 4px; }
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    width: 100%; padding: 11px 14px; border-radius: 12px; cursor: pointer;
+}
+[data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display: none; }
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background: rgba(244,239,230,0.08);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+    background: rgba(244,239,230,0.16);
+}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {
+    font-weight: 600;
+}
+</style>"""
 
-/* Form box */
+LOGIN_STYLE = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Fraunces:wght@600&display=swap');
+html, body, .stMarkdown, button, input, label, p, span, div { font-family: 'DM Sans', sans-serif; }
+.stApp { background: #F4EFE6; }
+[data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stHeader"] { display: none; }
+.block-container { padding-top: 1.5rem; max-width: 1200px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-name { font-family: 'Fraunces', serif; font-size: 1.5rem; color: #1F3D36; }
+.pill { padding: 8px 20px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+        letter-spacing: 1px; color: #F4EFE6; background: #1F3D36; }
+.login-title { font-family: 'Fraunces', serif; font-size: 2rem; line-height: 1.15;
+               color: #1F3D36; margin: 0 0 8px 0; }
+.login-sub { color: #5b6b64; font-size: 0.95rem; margin-bottom: 14px; }
 [data-testid="stForm"] {
-    background: rgba(15,35,71,0.6);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 16px;
-    padding: 20px;
+    background: #FFFFFF; border: none; border-top: 6px solid #E08A3C; border-radius: 24px;
+    padding: 32px; box-shadow: 0 16px 40px rgba(31,61,54,0.18);
 }
-h2, h3 { font-weight: 600; }
-.footer { text-align: center; color: #8ea4d8; font-size: 0.8rem; margin-top: 30px; }
+[data-testid="stForm"] label p { color: #1F3D36; font-weight: 600; }
+[data-testid="stFormSubmitButton"] > button {
+    width: 100%; padding: 12px 0; background: #1F3D36; color: #F4EFE6;
+    border: none; border-radius: 999px; font-weight: 600;
+}
+[data-testid="stFormSubmitButton"] > button:hover { background: #E08A3C; color: #1F3D36; }
+.side-panel { background: #1F3D36; color: #F4EFE6; border-radius: 24px; padding: 40px;
+              min-height: 380px; display: flex; flex-direction: column; justify-content: center; }
+.side-panel h2 { font-family: 'Fraunces', serif; color: #F4EFE6; font-size: 2.2rem; margin: 0 0 12px 0; }
+.side-panel p { color: #cfdcd5; font-size: 1rem; margin: 0; }
 </style>
-""", unsafe_allow_html=True)
-
-# ---------- SESSION STATE ----------
-if "records" not in st.session_state:
-    st.session_state.records = []
-
+"""
 
 # ---------- FUNCTIONS ----------
+def logo_html(size=56):
+    """Return the logo as an HTML image, or a 'TT' badge if logo.jpg is missing or invalid."""
+    try:
+        data = LOGO_PATH.read_bytes()
+        if data[:2] == b"\xff\xd8":  # real JPEG files start with these two bytes
+            encoded = base64.b64encode(data).decode()
+            return ('<img src="data:image/jpeg;base64,' + encoded + '" style="width:'
+                    + str(size) + 'px;height:' + str(size)
+                    + 'px;border-radius:50%;border:3px solid #E08A3C;background:#fff;">')
+    except OSError:
+        pass
+    return ('<div style="width:' + str(size) + 'px;height:' + str(size)
+            + 'px;border-radius:50%;background:#E08A3C;color:#1F3D36;display:flex;'
+            'align-items:center;justify-content:center;font-weight:700;">TT</div>')
+
+
+def check_login(username, password):
+    """Return True if the username exists and the password matches."""
+    return USERS.get(username.strip()) == password
+
+
 def validate_entry(tool_name, status, borrower, quantity):
     """Return a list of error messages (empty list means valid)."""
     errors = []
@@ -115,25 +141,32 @@ def validate_entry(tool_name, status, borrower, quantity):
 
 
 def generate_tool_id(records):
-    """Create the next ID like T-001, T-002."""
-    return f"T-{len(records) + 1:03d}"
+    """Create the next ID (T-001, T-002...) from the highest number already used."""
+    numbers = []
+    for rec in records:
+        try:
+            numbers.append(int(str(rec["Tool ID"]).split("-")[1]))
+        except (ValueError, IndexError):
+            pass
+    next_number = max(numbers) + 1 if numbers else 1
+    return "T-" + str(next_number).zfill(3)
 
 
 def count_by_status(records):
-    """Loop through records and total the quantity per status."""
+    """Loop through the records and total the quantity for each status."""
     counts = {"Available": 0, "Borrowed": 0, "Damaged": 0}
     for rec in records:
         if rec["Status"] in counts:
-            counts[rec["Status"]] += rec["Quantity"]
+            counts[rec["Status"]] += int(rec["Quantity"])
     return counts
 
 
 def filter_records(df, search_text, statuses):
-    """Filter the DataFrame by search text and selected statuses."""
+    """Filter the table by search text (tool or borrower) and by status."""
     if search_text.strip():
         mask = (
-            df["Tool Name"].str.contains(search_text, case=False, na=False)
-            | df["Borrower"].str.contains(search_text, case=False, na=False)
+            df["Tool Name"].str.contains(search_text, case=False, na=False, regex=False)
+            | df["Borrower"].str.contains(search_text, case=False, na=False, regex=False)
         )
         df = df[mask]
     if statuses:
@@ -142,18 +175,25 @@ def filter_records(df, search_text, statuses):
 
 
 def color_status(value):
-    """Return a CSS color style for a status cell."""
+    """Return a CSS style for a Status cell."""
     if value == "Available":
-        return "background-color: #12804a; color: white; font-weight: 600"
+        return "background-color: #1F6B4F; color: white; font-weight: 600"
     elif value == "Borrowed":
-        return "background-color: #1d4ed8; color: white; font-weight: 600"
+        return "background-color: #B45309; color: white; font-weight: 600"
     elif value == "Damaged":
-        return "background-color: #d62839; color: white; font-weight: 600"
+        return "background-color: #B3261E; color: white; font-weight: 600"
     return ""
 
 
+def styled_table(df):
+    """Apply status colors to a DataFrame (works on old and new pandas)."""
+    styler = df.style
+    apply_fn = getattr(styler, "map", None) or styler.applymap
+    return apply_fn(color_status, subset=["Status"])
+
+
 def load_sample_data():
-    """Fill the records list with demo data."""
+    """Fill the records with demo data for presentations."""
     today = pd.Timestamp.now().strftime("%Y-%m-%d")
     samples = [
         ("Digital Multimeter", "Available", "-", 5),
@@ -173,83 +213,38 @@ def load_sample_data():
             "Date": today,
         })
     st.session_state.records = records
-# ---------- LOGIN ----------
-USERS = {"admin": "admin123", "staff": "staff123"}
 
+    # ---------- SESSION STATE ----------
+if "records" not in st.session_state:
+    st.session_state.records = []
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
     st.session_state.user = ""
 
 
-def check_login(username, password):
-    """Return True if the username and password match a stored user."""
-    return USERS.get(username.strip()) == password
-
-
+# ---------- LOGIN PAGE ----------
 def show_login_page():
     """Draw the login screen and handle the Login button."""
-    st.markdown("""
-    <style>
-    [data-testid="stSidebar"], [data-testid="collapsedControl"] { display: none; }
-    .block-container { padding-top: 1.5rem; max-width: 1200px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center;
-              margin-bottom: 28px; }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .logo { width: 56px; height: 56px; border-radius: 50%; background: #fff;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 1.7rem; border: 3px solid #FF4D5E; }
-    .brand-name { font-size: 1.5rem; font-weight: 700; color: #fff; }
-    .portal-pill { padding: 8px 20px; border-radius: 999px; font-size: 0.8rem;
-                   font-weight: 700; letter-spacing: 1px; color: #ffd9dd;
-                   background: rgba(255,255,255,0.08);
-                   border: 1px solid rgba(255,255,255,0.2); }
-    .login-title { font-size: 2rem; font-weight: 700; line-height: 1.15;
-                   color: #0A1A33; margin: 0 0 8px 0; }
-    .login-sub { color: #4a5a7a; font-size: 0.95rem; margin-bottom: 14px; }
-    [data-testid="stForm"] {
-        background: #EEF3FF; border-radius: 28px; padding: 34px 34px 26px 34px;
-        border: none; border-top: 6px solid #FF4D5E;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.45);
-    }
-    [data-testid="stForm"] label p { color: #0A1A33; font-weight: 600; }
-    [data-testid="stForm"] div[data-baseweb="input"] {
-        background: #ffffff; border-radius: 14px; border: 1px solid #d3dcf2;
-    }
-    [data-testid="stForm"] input { color: #0A1A33; background: #ffffff; }
-    [data-testid="stForm"] button { color: #4a5a7a; }
-    [data-testid="stFormSubmitButton"] > button {
-        width: 100%; padding: 12px 0; font-size: 1rem; color: #fff;
-        background: linear-gradient(90deg, #1d4ed8, #0F2347);
-    }
-    [data-testid="stFormSubmitButton"] > button:hover {
-        background: linear-gradient(90deg, #FF4D5E, #d62839); color: #fff;
-    }
-    </style>
-    <div class="topbar">
-        <div class="brand">
-            <div class="logo">🔧</div>
-            <div class="brand-name">Workshop Tool Borrowing Tracker</div>
-        </div>
-        <div class="portal-pill">🛡️ SECURE PORTAL</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    try:        
-        st.image("logo.jpg", width=90)
-    except Exception:
-        st.caption("🔧")
+    st.markdown(LOGIN_STYLE, unsafe_allow_html=True)
+    st.markdown(
+        '<div class="topbar"><div class="brand">' + logo_html(60)
+        + '<span class="brand-name">Workshop Tool Borrowing Tracker</span></div>'
+        '<span class="pill">SECURE PORTAL</span></div>',
+        unsafe_allow_html=True,
+    )
     left, right = st.columns([1.1, 1])
     with left:
         with st.form("login_form"):
-            st.markdown('<p class="login-title">Tool Borrowing<br>Tracking System</p>'
-                        '<p class="login-sub">Sign in to manage workshop tools, '
-                        'borrowers, and equipment status.</p>',
-                        unsafe_allow_html=True)
+            st.markdown(
+                '<p class="login-title">Tool Borrowing<br>Tracking System</p>'
+                '<p class="login-sub">Sign in to manage workshop tools, borrowers, '
+                'and equipment status.</p>',
+                unsafe_allow_html=True,
+            )
             username = st.text_input("Username", placeholder="Enter your username")
             password = st.text_input("Password", type="password",
                                      placeholder="Enter your password")
-            login_clicked = st.form_submit_button("Login  →")
-
+            login_clicked = st.form_submit_button("Login")
         if login_clicked:
             if not username.strip() or not password:
                 st.warning("Please enter both username and password.")
@@ -259,88 +254,63 @@ def show_login_page():
                 st.rerun()
             else:
                 st.error("Incorrect username or password.")
-        st.caption("Demo accounts: admin / admin123  or  staff / staff123")
+        st.caption("Demo accounts: admin / admin123 or staff / staff123")
+    with right:
+        st.markdown(
+            '<div class="side-panel"><h2>Know every tool.</h2>'
+            '<p>See who has which tool, what is available, and what needs repair.</p></div>',
+            unsafe_allow_html=True,
+        )
 
 
 if not st.session_state.logged_in:
     show_login_page()
     st.stop()
 
-# ---------- SIDEBAR ----------
-st.sidebar.markdown("## 🔧 Tool Tracker")
-try:
-    st.sidebar.image("logo.jpg", width=80)
-except Exception:
-    pass
-st.sidebar.caption("BES 212 Final Project")
-st.sidebar.write(f"👤 Logged in as **{st.session_state.user}**")
-if st.sidebar.button("Logout"):
-    st.session_state.logged_in = False
-    st.session_state.user = ""
-    st.rerun()
-st.sidebar.markdown("**How to use**")
-st.sidebar.write("1. Add tools in **Data Entry**.")
-st.sidebar.write("2. Search and export in **Records**.")
-st.sidebar.write("3. See totals in **Dashboard**.")
-st.sidebar.divider()
-if st.sidebar.button("Load sample data"):
-    load_sample_data()
-    st.rerun()
-if st.sidebar.button("Clear all records"):
-    st.session_state.records = []
-    st.rerun()
+st.markdown(MAIN_STYLE, unsafe_allow_html=True)
 
-# ---------- HERO ----------
-counts = count_by_status(st.session_state.records)
-total_records = len(st.session_state.records)
-
-st.markdown(f"""
-<div class="hero">
-    <h1>🔧 Workshop Tool Borrowing Tracker</h1>
-    <p>Know who has which tool, what is available, and what needs repair.</p>
-    <span class="chip">{total_records} records</span>
-    <span class="chip">{counts["Available"]} available</span>
-    <span class="chip red">{counts["Damaged"]} damaged</span>
-</div>
-""", unsafe_allow_html=True)
-
-# ---------- LAYOUT ----------
-tab_dash, tab_entry, tab_records, tab_about = st.tabs(
-    ["📊 Dashboard", "➕ Data Entry", "📋 Records", "ℹ️ About"]
-)
-
-# ---------- DASHBOARD ----------
-with tab_dash:
-    st.subheader("System Overview")
+# ---------- PAGES ----------
+def render_dashboard():
+    """Show summary metrics, a chart, and the most recent records."""
+    records = st.session_state.records
+    counts = count_by_status(records)
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("📦 Total Records", total_records)
-    m2.metric("✅ Available", counts["Available"])
-    m3.metric("🤝 Borrowed", counts["Borrowed"])
-    m4.metric("⚠️ Damaged", counts["Damaged"])
-
+    m1.metric("Total records", len(records))
+    m2.metric("Available", counts["Available"])
+    m3.metric("Borrowed", counts["Borrowed"])
+    m4.metric("Damaged", counts["Damaged"])
     st.write("")
-    if total_records == 0:
-        st.info("Add records (or click **Load sample data** in the sidebar) to see the chart.")
-    else:
-        st.write("**Tools by Status**")
+
+    if not records:
+        st.info("No records yet. Add tools in Data Entry, or click Load sample data in the sidebar.")
+        return
+
+    left, right = st.columns([1, 1.3])
+    with left:
+        st.subheader("Tools by status")
         chart_df = pd.DataFrame({
             "Status": list(counts.keys()),
             "Quantity": list(counts.values()),
         }).set_index("Status")
-        st.bar_chart(chart_df, color="#FF4D5E")
+        st.bar_chart(chart_df, color="#2E8B6A")
+    with right:
+        st.subheader("Recent records")
+        recent = pd.DataFrame(records, columns=COLUMNS).tail(5)
+        st.dataframe(styled_table(recent), hide_index=True)
 
-# ---------- DATA ENTRY ----------
-with tab_entry:
-    st.subheader("Add a Tool Record")
+
+def render_entry():
+    """Form to add a tool, and a section to return borrowed tools."""
+    st.subheader("Add a tool record")
     with st.form("entry_form", clear_on_submit=True):
         c1, c2 = st.columns(2)
-        tool_name = c1.text_input("Tool / Instrument Name")
+        tool_name = c1.text_input("Tool / instrument name")
         status = c2.selectbox("Status", STATUS_OPTIONS)
         c3, c4 = st.columns(2)
-        borrower = c3.text_input("Borrower Name (required if Borrowed)")
+        borrower = c3.text_input("Borrower name (required if Borrowed)")
         quantity = c4.number_input("Quantity (pcs)", min_value=0, value=1, step=1)
-        submitted = st.form_submit_button("Add Record")
+        submitted = st.form_submit_button("Add record")
 
     if submitted:
         errors = validate_entry(tool_name, status, borrower, quantity)
@@ -356,54 +326,50 @@ with tab_entry:
                 "Quantity": int(quantity),
                 "Date": pd.Timestamp.now().strftime("%Y-%m-%d"),
             })
-            st.success(f"{tool_name.strip()} added successfully!")
+            st.success(tool_name.strip() + " added successfully!")
 
     st.divider()
-    st.subheader("Return a Tool")
+    st.subheader("Return a tool")
     borrowed_ids = [r["Tool ID"] for r in st.session_state.records
                     if r["Status"] == "Borrowed"]
     if not borrowed_ids:
         st.info("No borrowed tools to return.")
     else:
         chosen = st.selectbox("Select Tool ID to return", borrowed_ids)
-        if st.button("Mark as Returned"):
+        if st.button("Mark as returned"):
             for rec in st.session_state.records:
                 if rec["Tool ID"] == chosen:
                     rec["Status"] = "Available"
                     rec["Borrower"] = "-"
             st.rerun()
 
-# ---------- RECORDS ----------
-with tab_records:
-    st.subheader("All Records")
 
+def render_records():
+    """Searchable table, CSV download, and optional CSV upload."""
+    st.subheader("All records")
     if not st.session_state.records:
-        st.info("No records yet. Add one in the Data Entry tab.")
+        st.info("No records yet. Add one in Data Entry.")
     else:
         df = pd.DataFrame(st.session_state.records, columns=COLUMNS)
-
         col1, col2 = st.columns(2)
-        search_text = col1.text_input("🔍 Search by tool or borrower")
+        search_text = col1.text_input("Search by tool or borrower")
         statuses = col2.multiselect("Filter by status", STATUS_OPTIONS)
 
         filtered = filter_records(df, search_text, statuses)
         if filtered.empty:
             st.warning("No records match your search.")
         else:
-            styler = filtered.style
-            apply_fn = getattr(styler, "map", None) or styler.applymap
-            st.dataframe(apply_fn(color_status, subset=["Status"]),
-                         use_container_width=True, hide_index=True)
+            st.dataframe(styled_table(filtered), hide_index=True)
 
         st.download_button(
-            "⬇️ Download CSV",
+            "Download CSV",
             data=df.to_csv(index=False).encode("utf-8"),
             file_name="tool_records.csv",
             mime="text/csv",
         )
 
     st.divider()
-    st.subheader("Reload Saved Records (Optional)")
+    st.subheader("Reload saved records (optional)")
     uploaded = st.file_uploader("Upload a CSV exported earlier", type="csv")
     if uploaded is not None:
         try:
@@ -411,17 +377,51 @@ with tab_records:
             if list(new_df.columns) != COLUMNS:
                 st.error("CSV columns do not match the expected format.")
             elif st.button("Load these records"):
+                new_df = new_df.fillna("-")
+                new_df["Quantity"] = pd.to_numeric(new_df["Quantity"], errors="coerce").fillna(0).astype(int)
                 st.session_state.records = new_df.to_dict("records")
                 st.rerun()
         except Exception:
             st.error("Could not read that file. Make sure it is a valid CSV.")
 
-# ---------- ABOUT ----------
-with tab_about:
-    st.subheader("About This System")
+
+def render_about():
+    """Describe the system and its developers."""
+    st.subheader("About this system")
     st.write("Tracks workshop tools, who borrowed them, and their condition.")
-    st.markdown("**Developer:** Christian P. Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal")
+    st.markdown("**Developers:** Christian P. Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal")
     st.caption("BES 212 - Computer Fundamentals and Programming")
 
-st.markdown('<div class="footer">Built with Python and Streamlit</div>',
+    # ---------- SIDEBAR ----------
+st.sidebar.markdown(logo_html(64), unsafe_allow_html=True)
+st.sidebar.markdown("## Tool Tracker")
+st.sidebar.caption("Workshop Inventory")
+page = st.sidebar.radio("Menu", MENU, label_visibility="collapsed")
+st.sidebar.divider()
+st.sidebar.write("Signed in as **" + st.session_state.user + "**")
+if st.sidebar.button("Load sample data"):
+    load_sample_data()
+    st.rerun()
+if st.sidebar.button("Clear all records"):
+    st.session_state.records = []
+    st.rerun()
+if st.sidebar.button("Logout"):
+    st.session_state.logged_in = False
+    st.session_state.user = ""
+    st.rerun()
+
+# ---------- MAIN AREA ----------
+st.title("Workshop Tool Borrowing Tracker")
+st.markdown('<p class="hero-sub">Know who has which tool, what is free, and what needs repair.</p>',
             unsafe_allow_html=True)
+
+if page == "Dashboard":
+    render_dashboard()
+elif page == "Data Entry":
+    render_entry()
+elif page == "Records":
+    render_records()
+else:
+    render_about()
+
+st.markdown('<div class="footer">Built with Python and Streamlit</div>', unsafe_allow_html=True)
