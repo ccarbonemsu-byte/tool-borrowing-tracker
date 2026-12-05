@@ -1,4 +1,5 @@
 import base64
+import html
 from pathlib import Path
 
 import pandas as pd
@@ -12,6 +13,8 @@ COLUMNS = ["Tool ID", "Tool Name", "Status", "Borrower", "Quantity", "Date"]
 STATUS_OPTIONS = ["Available", "Borrowed", "Damaged"]
 MENU = ["Dashboard", "Data Entry", "Records", "About"]
 USERS = {"admin": "admin123", "staff": "staff123"}
+CHART_COLORS = {"Available": "#2E8B6A", "Borrowed": "#E08A3C", "Damaged": "#B3261E"}
+PILL_COLORS = {"Available": "#1F6B4F", "Borrowed": "#B45309", "Damaged": "#B3261E"}
 
 # ---------- STYLE (Forest and Cream) ----------
 MAIN_STYLE = """
@@ -21,10 +24,20 @@ MAIN_STYLE = """
 html, body, .stMarkdown, button, input, label, p, span, div {
     font-family: 'DM Sans', sans-serif;
 }
-h1, h2, h3 { font-family: 'Fraunces', serif !important; font-weight: 600; color: #1F3D36; }
+h1, h1 *, h2, h2 *, h3, h3 *,
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+    font-family: 'Fraunces', serif !important; font-weight: 600;
+}
+h1, h2, h3 { color: #1F3D36; letter-spacing: -0.5px; }
+h1 { font-size: 2.5rem !important; line-height: 1.15; }
+[data-testid="stSidebar"] h2 { font-size: 1.5rem !important; }
+[data-testid="stIconMaterial"], .material-symbols-rounded {
+    font-family: 'Material Symbols Rounded' !important;
+}
 .stApp { background: #F4EFE6; color: #1F3D36; }
 [data-testid="stHeader"] { background: transparent; }
 
+/* Sidebar */
 [data-testid="stSidebar"] { background: #1F3D36; }
 [data-testid="stSidebar"] * { color: #F4EFE6; }
 [data-testid="stSidebar"] h2 { color: #F4EFE6; }
@@ -35,14 +48,36 @@ h1, h2, h3 { font-family: 'Fraunces', serif !important; font-weight: 600; color:
 }
 [data-testid="stSidebar"] .stButton > button p { color: #1F3D36; }
 
+/* Metric cards */
 [data-testid="stMetric"] {
     background: #FFFFFF; border-radius: 18px; padding: 16px 20px;
     box-shadow: 0 4px 14px rgba(31,61,54,0.10);
-    border-bottom: 4px solid #E08A3C;
 }
-[data-testid="stMetricLabel"] p { color: #5b6b64; }
-[data-testid="stMetricValue"] { font-family: 'Fraunces', serif; color: #1F3D36; }
+[data-testid="stMetric"]::after {
+    content: ""; display: block; width: 36px; height: 4px; border-radius: 4px;
+    margin-top: 6px; background: #1F3D36;
+}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"]::after,
+[data-testid="column"]:nth-child(2) [data-testid="stMetric"]::after { background: #2E8B6A; }
+[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"]::after,
+[data-testid="column"]:nth-child(3) [data-testid="stMetric"]::after { background: #E08A3C; }
+[data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"]::after,
+[data-testid="column"]:nth-child(4) [data-testid="stMetric"]::after { background: #B3261E; }
+[data-testid="stMetricLabel"] p { color: #5b6b64; font-size: 0.85rem; }
+[data-testid="stMetricValue"] { font-family: 'Fraunces', serif; font-size: 2.4rem; color: #1F3D36; }
 
+/* White cards (st.container with border) */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: #FFFFFF; border: none; border-radius: 18px;
+    box-shadow: 0 4px 14px rgba(31,61,54,0.10); padding: 8px 12px;
+}
+.card-title { font-weight: 600; font-size: 1.05rem; color: #1F3D36; margin-bottom: 8px; }
+.rt { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.rt th { color: #5b6b64; font-weight: 400; text-align: left; padding: 8px 0; border-bottom: 1px solid #eadfcd; }
+.rt td { padding: 10px 0; border-bottom: 1px solid #eadfcd; color: #1F3D36; }
+.pill { color: #FFFFFF; border-radius: 999px; padding: 3px 12px; font-weight: 600; font-size: 0.8rem; }
+
+/* Forms and buttons */
 [data-testid="stForm"] {
     background: #FFFFFF; border: none; border-radius: 18px; padding: 22px;
     box-shadow: 0 4px 14px rgba(31,61,54,0.10);
@@ -56,23 +91,24 @@ h1, h2, h3 { font-family: 'Fraunces', serif !important; font-weight: 600; color:
 [data-testid="stFormSubmitButton"] > button:hover {
     background: #E08A3C; color: #1F3D36;
 }
+.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {
+    background: #E08A3C; color: #1F3D36;
+}
+.stButton:has(button[kind="primary"]), .stButton:has([data-testid="stBaseButton-primary"]) {
+    display: flex; justify-content: flex-end;
+}
 .hero-sub { color: #5b6b64; margin-top: -10px; margin-bottom: 18px; }
-.footer { text-align: center; color: #5b6b64; font-size: 0.8rem; margin-top: 30px; } 
+.footer { text-align: center; color: #5b6b64; font-size: 0.8rem; margin-top: 30px; }
 [data-testid="stSidebar"] [role="radiogroup"] { gap: 4px; }
 [data-testid="stSidebar"] [role="radiogroup"] label {
     width: 100%; padding: 11px 14px; border-radius: 12px; cursor: pointer;
 }
 [data-testid="stSidebar"] [role="radiogroup"] label > div:first-child { display: none; }
-[data-testid="stSidebar"] [role="radiogroup"] label:hover {
-    background: rgba(244,239,230,0.08);
-}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
-    background: rgba(244,239,230,0.16);
-}
-[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p {
-    font-weight: 600;
-}
-</style>"""
+[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: rgba(244,239,230,0.08); }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) { background: rgba(244,239,230,0.16); }
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) p { font-weight: 600; }
+</style>
+"""
 
 LOGIN_STYLE = """
 <style>
@@ -105,6 +141,7 @@ html, body, .stMarkdown, button, input, label, p, span, div { font-family: 'DM S
 .side-panel p { color: #cfdcd5; font-size: 1rem; margin: 0; }
 </style>
 """
+
 
 # ---------- FUNCTIONS ----------
 def logo_html(size=56):
@@ -192,6 +229,24 @@ def styled_table(df):
     return apply_fn(color_status, subset=["Status"])
 
 
+def recent_table_html(records):
+    """Build an HTML table of the 5 newest records with colored status pills."""
+    rows = ""
+    for rec in records[-5:]:
+        status = rec["Status"]
+        pill = ('<span class="pill" style="background:' + PILL_COLORS.get(status, "#5b6b64")
+                + '">' + html.escape(str(status)) + '</span>')
+        rows += ("<tr><td>" + html.escape(str(rec["Tool Name"])) + "</td><td>"
+                 + html.escape(str(rec["Borrower"])) + "</td><td>" + pill + "</td></tr>")
+    return ('<table class="rt"><tr><th>Tool</th><th>Borrower</th><th>Status</th></tr>'
+            + rows + "</table>")
+
+
+def go_to_entry():
+    """Button callback: jump to the Data Entry page."""
+    st.session_state.page = "Data Entry"
+
+
 def load_sample_data():
     """Fill the records with demo data for presentations."""
     today = pd.Timestamp.now().strftime("%Y-%m-%d")
@@ -214,7 +269,8 @@ def load_sample_data():
         })
     st.session_state.records = records
 
-    # ---------- SESSION STATE ----------
+
+# ---------- SESSION STATE ----------
 if "records" not in st.session_state:
     st.session_state.records = []
 if "logged_in" not in st.session_state:
@@ -269,9 +325,10 @@ if not st.session_state.logged_in:
 
 st.markdown(MAIN_STYLE, unsafe_allow_html=True)
 
+
 # ---------- PAGES ----------
 def render_dashboard():
-    """Show summary metrics, a chart, and the most recent records."""
+    """Show summary metrics, a colored chart, and the most recent records."""
     records = st.session_state.records
     counts = count_by_status(records)
 
@@ -288,16 +345,44 @@ def render_dashboard():
 
     left, right = st.columns([1, 1.3])
     with left:
-        st.subheader("Tools by status")
-        chart_df = pd.DataFrame({
-            "Status": list(counts.keys()),
-            "Quantity": list(counts.values()),
-        }).set_index("Status")
-        st.bar_chart(chart_df, color="#2E8B6A")
+        with st.container(border=True):
+            st.markdown('<div class="card-title">Tools by status</div>', unsafe_allow_html=True)
+            chart_df = pd.DataFrame({
+                "Status": list(counts.keys()),
+                "Quantity": list(counts.values()),
+                "Color": [CHART_COLORS[s] for s in counts],
+            })
+            chart_spec = {
+                "width": "container",
+                "height": 320,
+                "config": {"view": {"stroke": None}},
+                "mark": {"type": "bar", "cornerRadiusTopLeft": 10, "cornerRadiusTopRight": 10},
+                "encoding": {
+                    "x": {
+                        "field": "Status", "type": "nominal", "sort": STATUS_OPTIONS,
+                        "scale": {"paddingInner": 0.35, "paddingOuter": 0.2},
+                        "axis": {"title": None, "labelAngle": 0, "labelFontSize": 12,
+                                 "labelColor": "#1F3D36", "grid": False,
+                                 "ticks": False, "domain": False},
+                    },
+                    "y": {"field": "Quantity", "type": "quantitative", "axis": None},
+                    "color": {
+                        "field": "Status", "type": "nominal", "legend": None,
+                        "scale": {"domain": list(CHART_COLORS.keys()),
+                                  "range": list(CHART_COLORS.values())},
+                    },
+                    "tooltip": [{"field": "Status", "type": "nominal"},
+                                {"field": "Quantity", "type": "quantitative"}],
+                },
+            }
+            try:
+                st.vega_lite_chart(chart_df, chart_spec)
+            except Exception:
+                st.bar_chart(chart_df.set_index("Status")[["Quantity"]], color="#2E8B6A")
     with right:
-        st.subheader("Recent records")
-        recent = pd.DataFrame(records, columns=COLUMNS).tail(5)
-        st.dataframe(styled_table(recent), hide_index=True)
+        with st.container(border=True):
+            st.markdown('<div class="card-title">Recent records</div>', unsafe_allow_html=True)
+            st.markdown(recent_table_html(records), unsafe_allow_html=True)
 
 
 def render_entry():
@@ -392,11 +477,12 @@ def render_about():
     st.markdown("**Developers:** Christian P. Carbo, Nathalie Grace Gilaga, Ivy Marie Bayarcal")
     st.caption("BES 212 - Computer Fundamentals and Programming")
 
-    # ---------- SIDEBAR ----------
+
+# ---------- SIDEBAR ----------
 st.sidebar.markdown(logo_html(64), unsafe_allow_html=True)
 st.sidebar.markdown("## Tool Tracker")
-st.sidebar.caption("Workshop Inventory")
-page = st.sidebar.radio("Menu", MENU, label_visibility="collapsed")
+st.sidebar.caption("BES 212 Final Project")
+page = st.sidebar.radio("Menu", MENU, key="page", label_visibility="collapsed")
 st.sidebar.divider()
 st.sidebar.write("Signed in as **" + st.session_state.user + "**")
 if st.sidebar.button("Load sample data"):
@@ -411,9 +497,17 @@ if st.sidebar.button("Logout"):
     st.rerun()
 
 # ---------- MAIN AREA ----------
-st.title("Workshop Tool Borrowing Tracker")
-st.markdown('<p class="hero-sub">Know who has which tool, what is free, and what needs repair.</p>',
-            unsafe_allow_html=True)
+if page == "Dashboard":
+    head_left, head_right = st.columns([4, 1])
+    with head_left:
+        st.title("Good day, " + st.session_state.user)
+        st.markdown('<p class="hero-sub">Who has which tool, what is free, and what needs repair.</p>',
+                    unsafe_allow_html=True)
+    head_right.button("+ Add tool", type="primary", on_click=go_to_entry)
+else:
+    st.title("Workshop Tool Borrowing Tracker")
+    st.markdown('<p class="hero-sub">Know who has which tool, what is free, and what needs repair.</p>',
+                unsafe_allow_html=True)
 
 if page == "Dashboard":
     render_dashboard()
