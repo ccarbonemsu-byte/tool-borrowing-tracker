@@ -1,0 +1,3 @@
+tool_records.csv
+__pycache__/
+.streamlit/secrets.toml

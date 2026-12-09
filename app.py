@@ -3,12 +3,14 @@ import html
 from pathlib import Path
 
 import pandas as pd
+import requests
 import streamlit as st
 
 # ---------- CONFIG ----------
 st.set_page_config(page_title="Tool Borrowing Tracker", page_icon="🔧", layout="wide")
 
 LOGO_PATH = Path(__file__).parent / "logo.jpg"
+DATA_FILE = Path(__file__).parent / "tool_records.csv"
 COLUMNS = ["Tool ID", "Tool Name", "Status", "Borrower", "Quantity", "Date"]
 STATUS_OPTIONS = ["Available", "Borrowed", "Damaged"]
 MENU = ["Dashboard", "Data Entry", "Records", "About"]
@@ -229,6 +231,91 @@ def styled_table(df):
     return apply_fn(color_status, subset=["Status"])
 
 
+def supabase_ready():
+    """Return True if the database address and key are set in Streamlit secrets."""
+    try:
+        return "SUPABASE_URL" in st.secrets and "SUPABASE_KEY" in st.secrets
+    except Exception:
+        return False
+
+
+def db_headers():
+    """Headers needed to talk to the Supabase database."""
+    key = st.secrets["SUPABASE_KEY"]
+    headers = {"apikey": key, "Content-Type": "application/json"}
+    if key.startswith("eyJ"):
+        headers["Authorization"] = "Bearer " + key
+    return headers
+
+
+def db_url():
+    """Web address of the tool_records table."""
+    return st.secrets["SUPABASE_URL"].rstrip("/") + "/rest/v1/tool_records"
+
+
+def load_from_csv():
+    """Read records from the local backup file tool_records.csv."""
+    try:
+        df = pd.read_csv(DATA_FILE)
+        if list(df.columns) == COLUMNS:
+            df = df.fillna("-")
+            df["Quantity"] = pd.to_numeric(df["Quantity"], errors="coerce").fillna(0).astype(int)
+            return df.to_dict("records")
+    except (OSError, ValueError):
+        pass
+    return []
+
+
+def load_records():
+    """Load records from the online database, or from the CSV backup if it is unavailable."""
+    if supabase_ready():
+        try:
+            resp = requests.get(db_url() + "?select=*&order=tool_id", headers=db_headers(), timeout=10)
+            resp.raise_for_status()
+            records = []
+            for row in resp.json():
+                records.append({
+                    "Tool ID": row["tool_id"],
+                    "Tool Name": row["tool_name"],
+                    "Status": row["status"],
+                    "Borrower": row["borrower"],
+                    "Quantity": int(row["quantity"]),
+                    "Date": row["date_added"],
+                })
+            return records
+        except (requests.RequestException, KeyError, ValueError):
+            st.warning("Could not reach the online database. Showing the local backup instead.")
+    return load_from_csv()
+
+
+def save_records():
+    """Save the current records to the online database and to the local CSV backup."""
+    records = st.session_state.records
+    try:
+        pd.DataFrame(records, columns=COLUMNS).to_csv(DATA_FILE, index=False)
+    except OSError:
+        pass
+    if supabase_ready():
+        rows = []
+        for rec in records:
+            rows.append({
+                "tool_id": str(rec["Tool ID"]),
+                "tool_name": str(rec["Tool Name"]),
+                "status": str(rec["Status"]),
+                "borrower": str(rec["Borrower"]),
+                "quantity": int(rec["Quantity"]),
+                "date_added": str(rec["Date"]),
+            })
+        try:
+            headers = db_headers()
+            requests.delete(db_url() + "?tool_id=not.is.null", headers=headers, timeout=10).raise_for_status()
+            if rows:
+                headers["Prefer"] = "return=minimal"
+                requests.post(db_url(), headers=headers, json=rows, timeout=10).raise_for_status()
+        except requests.RequestException:
+            st.error("Could not save to the online database. Download a CSV backup to be safe.")
+
+
 def recent_table_html(records):
     """Build an HTML table of the 5 newest records with colored status pills."""
     rows = ""
@@ -268,11 +355,12 @@ def load_sample_data():
             "Date": today,
         })
     st.session_state.records = records
+    save_records()
 
 
 # ---------- SESSION STATE ----------
 if "records" not in st.session_state:
-    st.session_state.records = []
+    st.session_state.records = load_records()
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
     st.session_state.user = ""
@@ -411,6 +499,7 @@ def render_entry():
                 "Quantity": int(quantity),
                 "Date": pd.Timestamp.now().strftime("%Y-%m-%d"),
             })
+            save_records()
             st.success(tool_name.strip() + " added successfully!")
 
     st.divider()
@@ -426,6 +515,7 @@ def render_entry():
                 if rec["Tool ID"] == chosen:
                     rec["Status"] = "Available"
                     rec["Borrower"] = "-"
+            save_records()
             st.rerun()
 
 
@@ -465,6 +555,7 @@ def render_records():
                 new_df = new_df.fillna("-")
                 new_df["Quantity"] = pd.to_numeric(new_df["Quantity"], errors="coerce").fillna(0).astype(int)
                 st.session_state.records = new_df.to_dict("records")
+                save_records()
                 st.rerun()
         except Exception:
             st.error("Could not read that file. Make sure it is a valid CSV.")
@@ -490,6 +581,7 @@ if st.sidebar.button("Load sample data"):
     st.rerun()
 if st.sidebar.button("Clear all records"):
     st.session_state.records = []
+    save_records()
     st.rerun()
 if st.sidebar.button("Logout"):
     st.session_state.logged_in = False
